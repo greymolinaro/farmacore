@@ -1,0 +1,6 @@
+{
+  "name": "FarmaCore — Base Farmacológica Clínica & API REST",
+  "description": "Plataforma clínica de medicamentos autoactualizable sincronizada con RxNorm/RxNav, openFDA, DailyMed, MedlinePlus Connect, ATC/DDD y Lista de Medicamentos Esenciales de la OMS, con posología pediátrica y adulta y API REST para software médico externo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

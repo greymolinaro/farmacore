@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil clínico del usuario autenticado (sin PII pública).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["clinician"] },
+        "institution": { "type": "string", "maxLength": 160 },
+        "countryCode": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "MedicationMonograph": {
+      "title": "MedicationMonograph",
+      "description": "Monografía farmacológica clínica normalizada con RxCUI, ATC/DDD, posología pediátrica y adulta, presentaciones, vías, contraindicaciones y adecuación OMS EML.",
+      "type": "object",
+      "properties": {
+        "rxcui": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "normalizedName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "brandNames": { "type": "array", "description": "Hasta 15 nombres comerciales" },
+        "activeIngredient": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "drugType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "atcCode": { "type": "string", "maxLength": 20 },
+        "atcDescription": { "type": "string", "maxLength": 240 },
+        "dddValue": { "type": "string", "maxLength": 60 },
+        "whoEmlStatus": { "type": "string", "enum": ["Core", "Complementary", "Not Listed"] },
+        "indications": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "pediatricPosology": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "adultPosology": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "contraindications": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "warnings": { "type": "string", "maxLength": 4000 },
+        "interactions": { "type": "string", "maxLength": 4000 },
+        "routes": { "type": "array", "description": "Vías de administración (máx 15)" },
+        "presentations": { "type": "array", "description": "Presentaciones farmacéuticas (máx 25)" },
+        "countriesAvailable": { "type": "array", "description": "Códigos de países adaptados (máx 30)" },
+        "dailymedSetId": { "type": "string", "maxLength": 80 },
+        "medlinePlusUrlEs": { "type": "string", "maxLength": 500 },
+        "medlinePlusUrlEn": { "type": "string", "maxLength": 500 },
+        "sourceStatus": { "type": "string", "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["clinical_public"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "syncedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rxcui",
+        "normalizedName",
+        "activeIngredient",
+        "drugType",
+        "whoEmlStatus",
+        "indications",
+        "pediatricPosology",
+        "adultPosology",
+        "contraindications",
+        "routes",
+        "presentations",
+        "countriesAvailable",
+        "visibility",
+        "ownerId",
+        "syncedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApiClientCredential": {
+      "title": "ApiClientCredential",
+      "description": "Credencial API REST registrada para consumo de software clínico externo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "apiKeyPrefix": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "apiKeyHash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "scopes": { "type": "array", "description": "Permisos de acceso REST (máx 10)" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "lastUsedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "appName", "organization", "apiKeyPrefix", "apiKeyHash", "scopes", "status", "createdAt", "updatedAt"]
+    },
+    "SyncAuditLog": {
+      "title": "SyncAuditLog",
+      "description": "Registro inmutable de auditoría de sincronización con fuentes públicas.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "queryTerm": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recordsAdded": { "type": "integer" },
+        "recordsUpdated": { "type": "integer" },
+        "status": { "type": "string", "enum": ["completed", "partial", "error"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "executedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "source", "queryTerm", "recordsAdded", "recordsUpdated", "status", "executedAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfiles de clínicos registrados"
+    },
+    "/medications/{medId}": {
+      "schema": { "$ref": "#/entities/MedicationMonograph" },
+      "description": "Catálogo sincronizado de monografías farmacológicas"
+    },
+    "/apiClients/{clientId}": {
+      "schema": { "$ref": "#/entities/ApiClientCredential" },
+      "description": "Clientes externos autorizados para consumir la API REST"
+    },
+    "/syncAudits/{auditId}": {
+      "schema": { "$ref": "#/entities/SyncAuditLog" },
+      "description": "Historial de sincronizaciones automáticas y manuales"
+    }
+  }
+}

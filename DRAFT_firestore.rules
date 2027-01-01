@@ -1,0 +1,240 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 240));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'institution', 'countryCode', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidString(data.displayName, 1, 120) &&
+        data.role == 'clinician' &&
+        (!data.keys().hasAny(['institution']) || isValidString(data.institution, 0, 160)) &&
+        (!data.keys().hasAny(['countryCode']) || isValidString(data.countryCode, 0, 10)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedication(data) {
+      return data.keys().hasAll([
+          'rxcui', 'normalizedName', 'activeIngredient', 'drugType',
+          'whoEmlStatus', 'indications', 'pediatricPosology', 'adultPosology',
+          'contraindications', 'routes', 'presentations', 'countriesAvailable',
+          'visibility', 'ownerId', 'syncedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'rxcui', 'normalizedName', 'brandNames', 'activeIngredient', 'drugType',
+          'atcCode', 'atcDescription', 'dddValue', 'whoEmlStatus', 'indications',
+          'pediatricPosology', 'adultPosology', 'contraindications', 'warnings',
+          'interactions', 'routes', 'presentations', 'countriesAvailable',
+          'dailymedSetId', 'medlinePlusUrlEs', 'medlinePlusUrlEn', 'sourceStatus',
+          'visibility', 'ownerId', 'syncedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.rxcui) &&
+        data.rxcui.size() <= 32 &&
+        isValidString(data.normalizedName, 1, 200) &&
+        (!data.keys().hasAny(['brandNames']) || isValidStringList(data.brandNames, 15)) &&
+        isValidString(data.activeIngredient, 1, 200) &&
+        isValidString(data.drugType, 1, 120) &&
+        (!data.keys().hasAny(['atcCode']) || isValidString(data.atcCode, 0, 20)) &&
+        (!data.keys().hasAny(['atcDescription']) || isValidString(data.atcDescription, 0, 240)) &&
+        (!data.keys().hasAny(['dddValue']) || isValidString(data.dddValue, 0, 60)) &&
+        data.whoEmlStatus in ['Core', 'Complementary', 'Not Listed'] &&
+        isValidString(data.indications, 1, 4000) &&
+        isValidString(data.pediatricPosology, 1, 4000) &&
+        isValidString(data.adultPosology, 1, 4000) &&
+        isValidString(data.contraindications, 1, 4000) &&
+        (!data.keys().hasAny(['warnings']) || isValidString(data.warnings, 0, 4000)) &&
+        (!data.keys().hasAny(['interactions']) || isValidString(data.interactions, 0, 4000)) &&
+        isValidStringList(data.routes, 15) &&
+        isValidStringList(data.presentations, 25) &&
+        isValidStringList(data.countriesAvailable, 30) &&
+        (!data.keys().hasAny(['dailymedSetId']) || isValidString(data.dailymedSetId, 0, 80)) &&
+        (!data.keys().hasAny(['medlinePlusUrlEs']) || isValidString(data.medlinePlusUrlEs, 0, 500)) &&
+        (!data.keys().hasAny(['medlinePlusUrlEn']) || isValidString(data.medlinePlusUrlEn, 0, 500)) &&
+        (!data.keys().hasAny(['sourceStatus']) || isValidString(data.sourceStatus, 0, 60)) &&
+        data.visibility == 'clinical_public' &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.syncedAt, 1, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApiClient(data) {
+      return data.keys().hasAll([
+          'ownerId', 'appName', 'organization', 'apiKeyPrefix',
+          'apiKeyHash', 'scopes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'appName', 'organization', 'apiKeyPrefix',
+          'apiKeyHash', 'scopes', 'status', 'lastUsedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.appName, 1, 120) &&
+        isValidString(data.organization, 1, 160) &&
+        isValidString(data.apiKeyPrefix, 4, 24) &&
+        isValidString(data.apiKeyHash, 16, 128) &&
+        isValidStringList(data.scopes, 10) &&
+        data.status in ['active', 'revoked'] &&
+        (!data.keys().hasAny(['lastUsedAt']) || isValidString(data.lastUsedAt, 0, 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSyncAudit(data) {
+      return data.keys().hasAll([
+          'ownerId', 'source', 'queryTerm', 'recordsAdded',
+          'recordsUpdated', 'status', 'executedAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'source', 'queryTerm', 'recordsAdded',
+          'recordsUpdated', 'status', 'notes', 'executedAt', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.source, 1, 80) &&
+        isValidString(data.queryTerm, 1, 120) &&
+        data.recordsAdded is int && data.recordsAdded >= 0 && data.recordsAdded <= 100000 &&
+        data.recordsUpdated is int && data.recordsUpdated >= 0 && data.recordsUpdated <= 100000 &&
+        data.status in ['completed', 'partial', 'error'] &&
+        (!data.keys().hasAny(['notes']) || isValidString(data.notes, 0, 500)) &&
+        isValidString(data.executedAt, 1, 40) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'institution', 'countryCode', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /medications/{medId} {
+      allow get: if isSignedIn() && isValidId(medId) && (
+        existing().visibility == 'clinical_public' || existing().ownerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.visibility == 'clinical_public' || resource.data.ownerId == request.auth.uid
+      );
+      allow create: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(medId) &&
+        isValidMedication(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(medId) &&
+        isValidMedication(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().rxcui == existing().rxcui &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'normalizedName', 'brandNames', 'activeIngredient', 'drugType',
+          'atcCode', 'atcDescription', 'dddValue', 'whoEmlStatus', 'indications',
+          'pediatricPosology', 'adultPosology', 'contraindications', 'warnings',
+          'interactions', 'routes', 'presentations', 'countriesAvailable',
+          'dailymedSetId', 'medlinePlusUrlEs', 'medlinePlusUrlEn', 'sourceStatus',
+          'syncedAt', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(medId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /apiClients/{clientId} {
+      allow get: if isSignedIn() && isValidId(clientId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(clientId) &&
+        isValidApiClient(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(clientId) &&
+        isValidApiClient(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status != 'revoked' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().apiKeyPrefix == existing().apiKeyPrefix &&
+        incoming().apiKeyHash == existing().apiKeyHash &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'revoked' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'organization', 'scopes', 'lastUsedAt', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(clientId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /syncAudits/{auditId} {
+      allow get: if isSignedIn() && isValidId(auditId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isEmailVerified() &&
+        isValidId(auditId) &&
+        isValidSyncAudit(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
